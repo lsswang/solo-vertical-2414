@@ -525,7 +525,7 @@ class AssociationLedger:
                                    net=0, covered=(0, 0),
                                    reason=APPEARS_ALREADY_ATTRIBUTED,
                                    proof=proof)
-            self._consume_pending(acct)
+            self._consume_pending(acct, claimed)
             return decl
 
         own = total_len(bookable)
@@ -549,7 +549,7 @@ class AssociationLedger:
         covered = (bookable[0][0], bookable[-1][1])
         decl = self._make_decl(req, acct, report, RESOLVED, net=own,
                                covered=covered, reason=None, proof=proof)
-        self._consume_pending(acct)
+        self._consume_pending(acct, claimed)
         for aid in absorbed_accounts:
             self._drop_pending(aid)
         if req.pending_range is not None:
@@ -672,15 +672,20 @@ class AssociationLedger:
         self._persist(decl)
         return decl
 
-    def _consume_pending(self, acct: LedgerAccount) -> None:
-        stale = self.pending.pop(acct.account_id, None)
-        if stale is not None:
-            try:
-                os.remove(os.path.join(self.store_dir, "pending",
-                                       f"{stale.declaration_id}.json"))
-            except FileNotFoundError:
-                pass
-            self._refresh_balance(acct.account_id)
+    def _consume_pending(self, acct: LedgerAccount, claimed) -> None:
+        """本账户的待补占位只在本申请确实覆盖它时才失效。"""
+        stale = self.pending.get(acct.account_id)
+        if stale is None:
+            return
+        if subtract_ranges([stale.covered_range], claimed):
+            return  # 本次未覆盖待补段，占位保留
+        self.pending.pop(acct.account_id, None)
+        try:
+            os.remove(os.path.join(self.store_dir, "pending",
+                                   f"{stale.declaration_id}.json"))
+        except FileNotFoundError:
+            pass
+        self._refresh_balance(acct.account_id)
 
     # ------------------------------------------------------------ 待补占位
     def reserve(self, *, airport_id: str, kind: str, period_id: str,

@@ -255,6 +255,23 @@ class CombinedWindow(AssociationTestBase):
         self.assertEqual(early.status, DEFERRED)
         self.assertEqual(early.reason, OTHER_SEGMENT_PENDING)
 
+    def test_own_pending_hold_survives_partial_signature(self):
+        # 联合账为 80-100 留待补；先只签 0-60 不覆盖它 -> 占位保留
+        self.ledger.reserve(
+            airport_id=AIRPORT_XIN, kind=LEDGER_COMBINED, period_id="Q3-2026",
+            flight=FLIGHT, span=(80, 100), signed_date=D_SIGN_FIRST,
+            source_report_ref=self.info["first_report"])
+        partial = self.ledger.register(self.req(
+            claims=(_claim(0, 60, to=D_SIGN_FIRST),), expected_net_km=60,
+            signed_date=D_SIGN_FIRST))
+        self.assertEqual(partial.net_km, 60)
+        self.assertIn(ACCT_COMBINED, self.ledger.pending)
+        # 再签完整 0-100 覆盖待补段 -> 占位失效且只补 40
+        seal = self.ledger.register(self.req(
+            claims=(_claim(0, 100, to=D_SIGN_SEAL),), expected_net_km=40))
+        self.assertEqual(seal.net_km, 40)
+        self.assertNotIn(ACCT_COMBINED, self.ledger.pending)
+
 
 class OldSeasonFreeze(AssociationTestBase):
     """旧季已印刷年鉴的声明保留原版本、账户与里程。"""
