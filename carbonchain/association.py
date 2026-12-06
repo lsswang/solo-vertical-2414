@@ -225,10 +225,6 @@ class RegistrationRequest:
     witnesses: list | None = None
     note: str = ""
 
-    def claim_union(self) -> tuple[int, int]:
-        return (min(c.start_km for c in self.claims),
-                max(c.end_km for c in self.claims))
-
 
 # ---------------------------------------------------------------- 区间工具
 def merge_ranges(ranges) -> list[tuple[int, int]]:
@@ -493,7 +489,6 @@ class AssociationLedger:
                                            req.flight)
         other_pending = self._pending_other(acct.account_id, req.period_id,
                                             req.flight)
-        own_pending = self.pending.get(acct.account_id)
 
         # 本地章：碰到任何他账户已归属 / 待补段即为并入了对方
         if acct.kind == LEDGER_LOCAL:

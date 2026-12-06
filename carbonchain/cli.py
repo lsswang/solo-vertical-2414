@@ -30,7 +30,6 @@ from .station import TRUSTEE_MODE, WITNESS_MODE
 from .association import (
     ClaimRange,
     RegistrationRequest,
-    DEFERRED as ASSOC_DEFERRED,
     NO_NEW_KM,
 )
 from .assoc_demo import build_association_ledger, build_association_store
